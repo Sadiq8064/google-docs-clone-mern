@@ -1,0 +1,14 @@
+{
+  "name": "google-docs-clone-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Node + Express + MongoDB backend for the Google Docs clone",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mongodb": "^6.21.0"
+  }
+}
