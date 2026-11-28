@@ -1,618 +1,468 @@
-# 📄 Google Docs Clone — MERN (Node + Express + MongoDB + React)
+# 📄 Google Docs Clone
 
-A notes app that looks like Google Docs. You sign up, write notes on an A4 sheet
-of paper, and everything is saved into a real **MongoDB** database.
+A notes app that looks and feels like Google Docs. You sign up, write notes on a
+white A4 sheet, and everything is saved into a real **MongoDB** database.
 
-> This is a **learning project**. It is written to be *read*, not to be clever.
-> No reusable components, no routing library, no design patterns. Just plain
-> code with a lot of comments.
+Built with the **MERN** stack — MongoDB, Express, React, Node.
 
-**Everything runs on your own computer.** Nothing is deployed anywhere.
+> 🎓 This is a **learning project**, written to be *read*. No clever tricks, no
+> design patterns, no reusable components. Just simple code with lots of comments.
 
----
+### 🌐 Try it live first
 
-## 📑 Table of contents
+👉 **https://googledocs-clone.pages.dev**
 
-- [What it looks like](#-what-it-looks-like)
-- [How the three parts fit together](#-how-the-three-parts-fit-together)
-- [Project structure](#-project-structure)
-- [The API](#-the-api)
-- [The database](#-the-database)
-- [Every MongoDB query explained](#-every-mongodb-query-explained)
-- [The frontend: React + Vite](#-the-frontend-react--vite)
-- [⚙️ How to run it — Windows](#️-how-to-run-it--windows)
-- [⚙️ How to run it — macOS](#️-how-to-run-it--macos)
-- [Where to put your MongoDB URI](#-where-to-put-your-mongodb-uri)
-- [Common problems](#-common-problems)
+Go make an account and play with it. The app you are about to build and run on
+your own computer looks and behaves exactly like this.
+
+![Login and sign up](screenshots/1-login.png)
 
 ---
 
-## 🖼 What it looks like
+## 🧭 System design — how it works
 
-**Login and sign up** — one screen, two modes.
-
-| Login | Create account |
-|---|---|
-| ![Login](screenshots/1-login.png) | ![Sign up](screenshots/2-signup.png) |
-
-**The dashboard** — your notes as cards. On a laptop they sit in rows; on a phone
-they become two columns.
-
-| Laptop | Phone |
-|---|---|
-| ![Dashboard](screenshots/4-dashboard-desktop.png) | ![Mobile dashboard](screenshots/9-dashboard-mobile.png) |
-
-**No notes yet** — what a brand new account sees.
-
-![Empty](screenshots/3-empty-dashboard.png)
-
-**The three dots menu** on each card — Edit or Delete.
-
-![Card menu](screenshots/5-card-menu.png)
-
-**Reading a note** — nothing can be changed until you press the pencil ✏️
-
-| Laptop | Phone |
-|---|---|
-| ![Reading](screenshots/6-reading.png) | ![Reading on a phone](screenshots/10-mobile-reading.png) |
-
-**Writing a note** — a real A4 sheet in the middle of the screen. Write past the
-bottom and a second sheet appears.
-
-![Editing](screenshots/7-editing.png)
-
-**Your account** — tap the circle in the corner.
-
-![Profile](screenshots/8-profile.png)
-
----
-
-## 🧩 How the three parts fit together
-
-There are **three** separate programs running at the same time. This is the most
-important idea in the whole project.
+Three programs run at the same time and talk to each other.
 
 ```
-   YOU (the browser)
-         │
-         │   http://localhost:5173
-         ▼
-┌─────────────────────┐
-│  1. FRONTEND        │   React + Vite
-│     the screens     │   What you see and click
-└─────────────────────┘
-         │
-         │   fetch("http://localhost:4000/api/notes?email=...")
-         ▼
-┌─────────────────────┐
-│  2. BACKEND         │   Node + Express
-│     the API         │   Rules, checks, rate limiting
-└─────────────────────┘
-         │
-         │   db.collection("notes").find(...)
-         ▼
-┌─────────────────────┐
-│  3. DATABASE        │   MongoDB
-│     the storage     │   Where the notes actually live
-└─────────────────────┘
+         YOU (browser)
+              │
+              ▼
+   ┌──────────────────────┐
+   │  FRONTEND            │   React + Vite      port 5173
+   │  the screens         │   What you see
+   └──────────────────────┘
+              │  asks for data over the internet
+              ▼
+   ┌──────────────────────┐
+   │  BACKEND             │   Node + Express    port 4000
+   │  the API             │   The rules
+   └──────────────────────┘
+              │  reads and writes documents
+              ▼
+   ┌──────────────────────┐
+   │  DATABASE            │   MongoDB           port 27017
+   │  the storage         │   Where notes live
+   └──────────────────────┘
 ```
 
-**Who does what**
+- 🖥 **Frontend** draws the buttons. It knows nothing about MongoDB.
+- ⚙️ **Backend** is the only one allowed to touch the database.
+- 🗄 **Database** just stores things. It has no rules of its own.
 
-- 🖥 **Frontend (port 5173)** — draws the buttons and the pages. It knows
-  *nothing* about MongoDB. When it needs data, it asks the backend.
-- ⚙️ **Backend (port 4000)** — the only program allowed to touch the database.
-  It checks the email, checks the password, and stops people spamming.
-- 🗄 **Database (port 27017)** — just stores documents. It has no rules of its
-  own; the backend decides everything.
+### 🔄 What happens when you press "Save"
 
-**A real example — pressing "Save" on a new note**
+1. You press **Save** in the browser.
+2. The frontend calls `http://localhost:4000/api/note/create?email=...&title=...&content=...`
+3. The backend checks the title is not empty.
+4. The backend asks MongoDB to store the note.
+5. MongoDB says "done", the backend replies `{ ok: true }`.
+6. The new card appears on your dashboard.
 
-1. 🖥 You press **Save** in the browser.
-2. 🖥 `api.ts` calls `http://localhost:4000/api/note/create?email=...&title=...&content=...`
-3. ⚙️ `server.js` reads those values out of the address.
-4. ⚙️ It checks the title is not empty, and that you are not spamming.
-5. ⚙️ It calls `createNote()` inside `database.js`.
-6. 🗄 `database.js` runs `notes.insertOne({...})` — the note is now in MongoDB.
-7. ⚙️ The answer `{ ok: true, note: {...} }` travels back up.
-8. 🖥 The dashboard adds the new card. Done.
+### 🔌 The 6 APIs
 
----
+Every one is a `GET` and every value goes in the address bar, so **you can test
+any of them by pasting the link into your browser**.
 
-## 📁 Project structure
-
-### Backend — only **2 files** of code
-
-```
-backend/
-├── database.js     ← File 1: every MongoDB operation
-├── server.js       ← File 2: the API that wraps those operations
-└── package.json
-```
-
-| File | What is inside | Why it is separate |
+| # | API | What it does |
 |---|---|---|
-| **`database.js`** | `connectToDatabase`, `createAccount`, `loginToAccount`, `getAllNotes`, `createNote`, `getOneNote`, `updateNote`, `deleteNote`, `isAllowed` | This is the **only** file that knows MongoDB exists |
-| **`server.js`** | The 6 API endpoints, the checks, CORS, rate limit settings | This is the **only** file that knows the web exists |
+| 1 | `/api/auth?email=&password=&mode=` | `mode=signup` makes an account, `mode=login` signs in |
+| 2 | `/api/notes?email=` | All your notes, newest first |
+| 3 | `/api/note/create?email=&title=&content=` | Make a note |
+| 4 | `/api/note/open?email=&noteId=` | Read one note |
+| 5 | `/api/note/update?email=&noteId=&title=&content=` | Save changes |
+| 6 | `/api/note/delete?email=&noteId=` | Delete a note |
 
-Every function in `database.js` gives back the same shape:
-
-```
-{ ok: true,  ...the data }                       ← it worked
-{ ok: false, error: "...", status: 404 }         ← it did not
-```
-
-…so `server.js` barely has to think. It just forwards the answer.
-
-### Frontend — only **4 files** of code
-
-```
-frontend/
-├── index.html
-└── src/
-    ├── main.tsx          ← chooses which screen to show + holds the notes
-    ├── LoginSignup.tsx   ← SCREEN 1
-    ├── NotesList.tsx     ← SCREEN 2 (dashboard)
-    ├── NoteEditor.tsx    ← SCREEN 3 (read / write)
-    ├── api.ts            ← every call to the backend lives here
-    └── index.css         ← all the styling
-```
-
-| File | Job |
-|---|---|
-| **`main.tsx`** | Keeps the one list of notes everybody shares, and decides which screen is on screen |
-| **`LoginSignup.tsx`** | Email + password, and the Login ⇄ Create account switch |
-| **`NotesList.tsx`** | The cards, the ⋮ menu, the + button, the profile box |
-| **`NoteEditor.tsx`** | The A4 sheets, the title, Save, Delete |
-| **`api.ts`** | The 6 functions that call the backend. **Nothing else uses `fetch`.** |
-
----
-
-## 🔌 The API
-
-> ⚠️ **Every endpoint is a `GET`** and every value is passed in the address bar.
->
-> In a real app you would use `POST` to create and `DELETE` to delete. We use
-> `GET` for everything so you can **test any API by pasting it into your browser**.
-
-Base address: `http://localhost:4000`
-
-### 1️⃣ Login or sign up
-
-```
-GET /api/auth?email=...&password=...&mode=login
-GET /api/auth?email=...&password=...&mode=signup
-```
-
-- `mode=signup` → makes a new account. Fails if the email is already taken.
-- `mode=login` → signs in. Fails if there is no such account, or the password is wrong.
-- On success it **also sends back all your notes**, so the dashboard appears instantly.
-
-### 2️⃣ Get all notes
-
-```
-GET /api/notes?email=...
-```
-Most recently edited note comes first.
-
-### 3️⃣ Create a note
-
-```
-GET /api/note/create?email=...&title=...&content=...
-```
-Title is required. Content may be empty.
-
-### 4️⃣ Read one note
-
-```
-GET /api/note/open?email=...&noteId=...
-```
-Only reads. Opening a note does **not** change its dates.
-
-### 5️⃣ Update a note
-
-```
-GET /api/note/update?email=...&noteId=...&title=...&content=...
-```
-`created_at` never changes. Only `updated_at` moves.
-
-### 6️⃣ Delete a note
-
-```
-GET /api/note/delete?email=...&noteId=...
-```
-
-### 📬 What every reply looks like
+Every reply looks like one of these:
 
 ```json
 { "ok": true,  "notes": [ ... ] }
 { "ok": false, "error": "Wrong password. Please try again." }
 ```
 
-### 🚦 Rate limiting
+---
 
-So nobody can spam the server or guess a password:
+## ⚛️ The Frontend
 
-- **100 requests per minute** from one device
-- **10 login attempts per minute** for one email
+Only **three screens**. Each one is a single file.
 
-Go over the limit and you get HTTP **429 — Too Many Requests**.
+```
+frontend/src/
+├── main.tsx          decides which screen to show
+├── LoginSignup.tsx   SCREEN 1
+├── NotesList.tsx     SCREEN 2
+├── NoteEditor.tsx    SCREEN 3
+├── api.ts            all calls to the backend
+└── index.css         all the styling
+```
+
+### Screen 1 · Login / Sign up — `LoginSignup.tsx`
+
+One screen does both jobs. A link at the bottom flips between them.
+
+- Type an **email** and **password**
+- **Login** → fails if there is no such account, or the password is wrong
+- **Create account** → fails if the email is already taken
+
+### Screen 2 · Dashboard — `NotesList.tsx`
+
+All your notes as cards.
+
+![Dashboard on laptop and phone](screenshots/2-dashboard.png)
+
+- 💻 On a laptop the cards sit in rows, starting from the left
+- 📱 On a phone they become two columns, with the title on top
+- Every card is exactly the same size, however much you wrote
+- The blue **+** button makes a new note
+- The **⋮** on each card opens Edit / Delete
+- The circle in the corner shows your email and the Log out button
+
+![Card menu and profile](screenshots/5-menu.png)
+
+### Screen 3 · Read & Write — `NoteEditor.tsx`
+
+Tapping a card **opens it for reading**. Nothing can be changed yet.
+
+![Reading a note](screenshots/3-reading.png)
+
+Press the pencil ✏️ and it becomes editable.
+
+![Writing a note](screenshots/4-writing.png)
+
+- 💻 On a laptop your writing sits on a real **A4 sheet** in the middle
+- 📝 Fill the page and a **second sheet appears** underneath; delete the writing and it goes away
+- 📱 On a phone the page simply fills the screen
+- The **title** lives in the top bar. Leave it empty and the note is saved as *"Untitled document"*
+- **Save** stays grey until you actually change something
+- Pressing **back** also saves, so nothing is ever lost
+
+### What are React and Vite?
+
+**Vite** ⚡️ is the tool that runs the app while you build it.
+
+- `npm run dev` starts it on port 5173
+- Save a file and the browser updates instantly — no refresh needed
+
+**React** ⚛️ lets you *describe* what the screen should look like, and it keeps it
+that way. You never write "find that box and change its text". Only three ideas
+are used in this whole project:
+
+| Idea | Example | What it means |
+|---|---|---|
+| `useState` | `const [title, setTitle] = useState("")` | A value. Change it and **the screen redraws itself** |
+| `useEffect` | `useEffect(() => { ... }, [])` | Run something **after** the screen is drawn |
+| props | `<NotesList email={email} />` | Pass data (and functions) down to a screen |
+
+There is **no routing library**. `main.tsx` just remembers which screen is open:
+
+```
+Logged in?  ──no──▶  LoginSignup
+     │ yes
+     ▼
+"list"   ──▶  NotesList
+"editor" ──▶  NoteEditor
+```
+
+That is the entire router. 🎉
 
 ---
 
-## 🗄 The database
+## ⚙️ The Backend
 
-Database name: **`googledocs`** · three collections.
+Node + Express. Only **two files**.
 
-> 💡 A **collection** in MongoDB is like a table in SQL.
-> A **document** is like a row. You do **not** create them by hand —
-> MongoDB makes a collection the first time you insert something into it.
-
-### 👤 Collection: `users`
-
-The **email address is the id**. There is no separate user id.
-
-| Field | Example | Meaning |
-|---|---|---|
-| `email` | `"sadiq@gmail.com"` | Who this is. Unique. |
-| `password` | `"9f86d081884c7d..."` | SHA-256 **hash**, never the real password |
-| `note_ids` | `["n_8f2k1a9x", "n_3b7c2d1e"]` | Ids of the notes this person made |
-| `created_at` | `"2026-11-28T09:15:30.000Z"` | When they signed up |
-
-### 📝 Collection: `notes`
-
-| Field | Example | Meaning |
-|---|---|---|
-| `note_id` | `"n_8f2k1a9x3b4c5d6e"` | Random unique id |
-| `title` | `"Grocery list"` | The name |
-| `content` | `"Milk\nBread"` | The writing. May be empty. |
-| `email` | `"sadiq@gmail.com"` | Who it belongs to |
-| `created_at` | `"2026-11-28T09:15:30.000Z"` | Set once, **never changes** |
-| `updated_at` | `"2026-11-28T11:02:11.000Z"` | Changes on every edit |
-
-### 🚦 Collection: `rate_limits`
-
-| Field | Example | Meaning |
-|---|---|---|
-| `rl_key` | `"auth:sadiq@gmail.com"` | Who we are counting |
-| `hits` | `4` | How many requests in this window |
-| `window_start` | `1764300000000` | When the 60 second window began |
-
----
-
-## 🔍 Every MongoDB query explained
-
-This is the part worth reading slowly. Every single database line in the project
-is listed here.
-
-### 🅰️ Getting started
-
-#### Connecting
-
-```js
-const client = new MongoClient("mongodb://localhost:27017");
-await client.connect();
-const database = client.db("googledocs");
+```
+backend/
+├── database.js    every MongoDB operation
+└── server.js      the 6 APIs
 ```
 
-- `MongoClient` is the "phone" that calls MongoDB.
-- `.connect()` dials the number. If MongoDB is not running, this throws.
-- `.db("googledocs")` picks the database.
-- ✅ **You do not have to create the database first.** MongoDB makes it the
-  moment you insert your first document.
+### 📦 `database.js` — talks to MongoDB
 
-#### Picking a collection
+This is the **only** file that knows MongoDB exists. One function per job:
 
-```js
-const users = database.collection("users");
-```
-
-- Same idea — the collection is created on the first insert.
-
----
-
-### 🅱️ Reading
-
-#### `findOne` — get **one** document, or `null`
-
-```js
-const existingUser = await users.findOne({ email: "sadiq@gmail.com" });
-```
-
-- The `{ }` part is the **filter**: "find a document where email is exactly this".
-- Returns the whole document, **or `null`** if nothing matches.
-- 👉 Used to check if an email is taken, and to check a password.
-
-```js
-const foundNote = await notes.findOne({ note_id: noteId, email: email });
-```
-
-- **Two** conditions, both must match.
-- 👉 This is how we stop you opening someone else's note — the `email` must be yours too.
-
-#### `find` + `sort` + `toArray` — get **many** documents
-
-```js
-const foundNotes = await notes
-  .find({ email: email })
-  .sort({ updated_at: -1 })
-  .toArray();
-```
-
-| Piece | What it does |
+| Function | What it does |
 |---|---|
-| `.find({ email })` | Every note belonging to this person |
-| `.sort({ updated_at: -1 })` | `-1` = **biggest first**, so newest date on top (`1` would be oldest first) |
-| `.toArray()` | Turns the result into a normal JavaScript array you can loop over |
+| `connectToDatabase()` | Opens the connection when the server starts |
+| `createAccount()` | Makes a new user |
+| `loginToAccount()` | Checks the password, returns the user's notes |
+| `getAllNotes()` | All notes of one person, newest first |
+| `createNote()` | Adds a note |
+| `getOneNote()` | Reads one note |
+| `updateNote()` | Saves changes to a note |
+| `deleteNote()` | Removes a note |
+| `isAllowed()` | Counts requests, so nobody can spam |
 
-- 👉 This is the dashboard order.
+Every function answers in the same shape, so the other file barely has to think:
+
+```js
+{ ok: true,  ...the data }                 // it worked
+{ ok: false, error: "...", status: 404 }   // it did not
+```
+
+### 🌐 `server.js` — the API
+
+This is the **only** file that knows the web exists. Each API does 4 simple steps:
+
+1. Read the values out of the address (`request.query.email`)
+2. Check they make sense (is the title empty?)
+3. Call the matching function from `database.js`
+4. Send the answer back as JSON
+
+```js
+app.get("/api/notes", async function (request, response) {
+  const email = request.query.email;          // 1. read
+  if (email === "") { ...error... }           // 2. check
+  const result = await db.getAllNotes(email); // 3. call
+  return sendResult(response, result);        // 4. send
+});
+```
+
+### 🔐 Two safety bits
+
+- **Passwords are never stored.** Only a SHA-256 *hash* — a one-way scramble.
+- **Rate limiting:** 10 login tries per minute per email, 100 requests per minute
+  per device. Go over and you get `429 Too Many Requests`.
 
 ---
 
-### 🅲 Writing
+## 🗄 The Database — MongoDB
 
-#### `insertOne` — add a new document
+Database name: **`googledocs`**
+
+> 💡 A **collection** is like a table. A **document** is like a row.
+> You never create them by hand — MongoDB makes a collection the first time you
+> insert something into it.
+
+Three collections:
+
+| Collection | Holds |
+|---|---|
+| `users` | One document per person. The **email is the id**. |
+| `notes` | One document per note. |
+| `rate_limits` | One counter per person/device. |
+
+**A user document**
 
 ```js
-await users.insertOne({
-  email: email,
-  password: hashPassword(password),
-  note_ids: [],
-  created_at: rightNow(),
-});
+{
+  email: "sadiq@gmail.com",            // this is the id
+  password: "9f86d081884c7d...",       // a hash, never the real password
+  note_ids: ["n_8f2k1a9x"],            // notes this person made
+  created_at: "2026-11-28T09:15:30Z"
+}
 ```
 
-- Adds exactly one document.
-- 👉 This is the line that **creates the `users` collection** the very first time.
+**A note document**
 
 ```js
-await notes.insertOne({
-  note_id: noteId,
-  title: title,
-  content: content,
-  email: email,
-  created_at: timestamp,
-  updated_at: timestamp,   // the same as created_at at the start
-});
+{
+  note_id: "n_8f2k1a9x3b4c5d6e",
+  title: "Grocery list",
+  content: "Milk\nBread",
+  email: "sadiq@gmail.com",            // who owns it
+  created_at: "2026-11-28T09:15:30Z",  // set once, never changes
+  updated_at: "2026-11-28T11:02:11Z"   // changes on every edit
+}
 ```
 
-- 👉 Creates the `notes` collection the first time a note is made.
+### 🔍 Every query we use
+
+#### `findOne` — get one document, or nothing
+
+```js
+const user = await users.findOne({ email: "sadiq@gmail.com" });
+```
+**Output:** the whole document, or `null` if nobody matches.
+👉 Used to check if an email is taken, and to check a password.
+
+```js
+const note = await notes.findOne({ note_id: noteId, email: email });
+```
+Two conditions, **both** must match.
+👉 This is how we stop you opening someone else's note.
+
+#### `find` + `sort` + `toArray` — get many documents
+
+```js
+const list = await notes.find({ email: email })
+                        .sort({ updated_at: -1 })
+                        .toArray();
+```
+- `find` → every note of this person
+- `sort({ updated_at: -1 })` → `-1` means **newest first** (`1` would be oldest first)
+- `toArray()` → turns it into a normal array you can loop over
+
+**Output:** `[ {note}, {note}, {note} ]`
+👉 This is the dashboard order.
+
+#### `insertOne` — add a document
+
+```js
+await users.insertOne({ email, password, note_ids: [], created_at });
+```
+**Output:** `{ acknowledged: true, insertedId: ... }`
+👉 This line **creates the `users` collection** the very first time it runs.
 
 #### `updateOne` + `$set` — change some fields
 
 ```js
 await notes.updateOne(
-  { note_id: noteId, email: email },                 // which document
-  { $set: { title, content, updated_at: timestamp } } // what to change
+  { note_id: noteId },                            // which one
+  { $set: { title, content, updated_at } }        // what to change
 );
 ```
+`$set` touches **only** the fields you list.
+👉 That is exactly why `created_at` survives an edit.
 
-- `$set` changes **only** the fields you list.
-- Everything else is left alone — ✅ **this is why `created_at` survives an edit**.
+**Output:** `{ matchedCount: 1, modifiedCount: 1 }`
 
 #### `updateOne` + `$push` — add to a list
 
 ```js
-await users.updateOne(
-  { email: email },
-  { $push: { note_ids: noteId } }
-);
+await users.updateOne({ email }, { $push: { note_ids: noteId } });
 ```
-
-- `$push` adds one item to the **end of an array**.
-- 👉 Used to remember a new note's id inside the user's document.
+`$push` adds one item to the end of an array.
+👉 Remembers a new note's id inside the user document.
 
 #### `updateOne` + `$inc` — add to a number
 
 ```js
-await rateLimits.updateOne(
-  { rl_key: key },
-  { $inc: { hits: 1 } }
-);
+await rateLimits.updateOne({ rl_key: key }, { $inc: { hits: 1 } });
 ```
-
-- `$inc` means **increase by**. `$inc: { hits: 1 }` adds 1 to `hits`.
-- 👉 Used to count requests for rate limiting.
+`$inc` means **increase by**.
+👉 Counts requests for rate limiting.
 
 #### `updateOne` + `upsert` — change it, or create it
 
 ```js
 await rateLimits.updateOne(
   { rl_key: key },
-  { $set: { hits: 1, window_start: nowInMilliseconds } },
-  { upsert: true }          // ← the important bit
+  { $set: { hits: 1, window_start: Date.now() } },
+  { upsert: true }
 );
 ```
-
-- `upsert: true` means: *"if a matching document exists, update it; if not, create it."*
-- 👉 Perfect for a counter — the first request creates it, the rest update it.
+`upsert: true` = *"update it if it exists, otherwise create it."*
+👉 Perfect for a counter: the first request creates it, the rest update it.
 
 #### `deleteOne` — remove a document
 
 ```js
 const result = await notes.deleteOne({ note_id: noteId, email: email });
-
-if (result.deletedCount === 0) {
-  // nothing matched, so the note did not exist (or was not yours)
-}
 ```
+**Output:** `{ deletedCount: 1 }` — or `0` if nothing matched.
+👉 We check that number to reply "Note not found" instead of pretending it worked.
 
-- `result.deletedCount` tells you how many were actually removed.
-- 👉 We use it to reply "Note not found" instead of pretending it worked.
+### 🗺 One note, start to finish
 
----
+| You do this | The query that runs |
+|---|---|
+| Sign up | `users.insertOne({ ... })` |
+| Save a new note | `notes.insertOne({ ... })` |
+| …remember it on the user | `users.updateOne({ email }, { $push: { note_ids } })` |
+| Open the dashboard | `notes.find({ email }).sort({ updated_at: -1 })` |
+| Tap a card | `notes.findOne({ note_id, email })` |
+| Edit and save | `notes.updateOne({ note_id }, { $set: { ... } })` |
+| Delete | `notes.deleteOne({ note_id, email })` |
 
-### 🅳 The full journey of one note
+### 👀 See your data
 
-| Step | What you do | The MongoDB query |
-|---|---|---|
-| 1 | Sign up | `users.insertOne({ email, password, note_ids: [], created_at })` |
-| 2 | Press **+** and Save | `notes.insertOne({ note_id, title, content, email, created_at, updated_at })` |
-| 3 | …and remember it on the user | `users.updateOne({ email }, { $push: { note_ids } })` |
-| 4 | Open the dashboard | `notes.find({ email }).sort({ updated_at: -1 }).toArray()` |
-| 5 | Tap a card to read it | `notes.findOne({ note_id, email })` |
-| 6 | Edit it and Save | `notes.updateOne({ note_id, email }, { $set: { title, content, updated_at } })` |
-| 7 | Delete it | `notes.deleteOne({ note_id, email })` |
-| 8 | …and forget it on the user | `users.updateOne({ email }, { $set: { note_ids: remainingIds } })` |
+**MongoDB Compass** is a free app that shows your database in a window —
+connect it to `mongodb://localhost:27017` and click around.
 
-### 🔎 Look inside the database yourself
-
-While the app is running, open a new terminal:
+Or use the shell:
 
 ```bash
 mongosh
 use googledocs
 db.users.find()
 db.notes.find()
-db.rate_limits.find()        # watch the counter go up as you click!
+db.rate_limits.find()     # watch the counter go up as you click!
 ```
 
 ---
 
-## ⚛️ The frontend: React + Vite
+## 🚀 How to run it
 
-### What is Vite?
+You need **two terminals** open, plus MongoDB running in the background.
 
-**Vite** is the tool that runs the app while you build it.
+### 🪟 Windows
 
-- ▶️ `npm run dev` starts a little web server on **port 5173**.
-- ⚡️ Save a file and the browser updates **instantly** — no refresh needed.
-  This is called *hot reload*.
-- 📦 `npm run build` squashes everything into a plain `dist/` folder of
-  HTML, CSS and JS that any web host can serve.
-
-You do not have to configure it. The whole config is 8 lines in `vite.config.ts`.
-
-### What is React doing here?
-
-React's one big idea: **you describe what the screen should look like, and React
-keeps it that way.** You never write "find that element and change its text".
-
-Three things is all this project uses.
-
-#### 1. `useState` — a value that, when changed, redraws the screen
-
-```tsx
-const [title, setTitle] = useState("");
-```
-
-- `title` is the current value.
-- `setTitle("Hello")` changes it **and redraws the screen**.
-- 👉 That is why typing in the title box updates the heading immediately.
-
-#### 2. `useEffect` — do something *after* the screen is drawn
-
-```tsx
-useEffect(() => {
-  getNotes(email).then(setNotes);
-}, [email]);
-```
-
-- Runs the code **after** drawing.
-- The `[email]` list means "run again only if `email` changes".
-- An empty list `[]` means "run once, when the screen first appears".
-- 👉 Used to quietly fetch fresh notes from the backend.
-
-#### 3. Props — passing things down to a screen
-
-```tsx
-<NotesList email={email} notes={notes} onNewNote={handleNewNote} />
-```
-
-- `NotesList` is handed the data it needs, plus **functions to call** when
-  something happens.
-- 👉 This is how a button inside the dashboard can tell `main.tsx` to switch
-  screens.
-
-### 🗺 How the screens are chosen
-
-There is **no routing library**. `main.tsx` just keeps two pieces of state:
-
-```
-Is anybody logged in?  ──no──▶  show  LoginSignup.tsx
-         │ yes
-         ▼
-Which screen?  ──"list"────▶  show  NotesList.tsx
-               ──"editor"──▶  show  NoteEditor.tsx
-```
-
-That is the entire router. 🎉
-
-### 🏎 Why the dashboard feels instant
-
-Two tricks, both in `main.tsx`:
-
-1. 📨 The **login reply already contains your notes**, so the dashboard has them
-   before it is even drawn.
-2. 💾 A copy is kept in the browser's `localStorage`, so after a refresh the
-   cards appear immediately while fresh ones are fetched quietly in the
-   background.
-
-That is why you never see a "Loading…" message.
-
-### 📄 How the A4 pages work
-
-In `NoteEditor.tsx`:
-
-```tsx
-const LINES_PER_PAGE = 34;
-```
-
-`splitIntoPages()` cuts your writing into chunks of 34 lines and draws **one
-white sheet per chunk**. Write more and a sheet appears; delete and it goes away.
-
----
-
-## ⚙️ How to run it — Windows
-
-You need **three** terminals open. Keep all three running.
-
-### Step 1 — Install Node.js
-
-1. Go to <https://nodejs.org> and download the **LTS** version.
-2. Run the installer, clicking Next all the way.
-3. Open **Command Prompt** and check it worked:
+**1. Install Node.js** — download the **LTS** version from <https://nodejs.org>,
+run the installer, then check it:
 
 ```cmd
 node --version
-npm --version
 ```
 
-### Step 2 — Install MongoDB
+**2. Install MongoDB** — download from
+<https://www.mongodb.com/try/download/community> (Windows, **msi**).
+Run the installer, choose **Complete**, and keep
+✅ *"Install MongoDB as a Service"* ticked so it starts automatically.
+Tick **MongoDB Compass** too if you want the nice window.
 
-1. Go to <https://www.mongodb.com/try/download/community>
-2. Pick **Windows**, package **msi**, then Download.
-3. Run the installer and choose **Complete**.
-4. ✅ Leave **"Install MongoDB as a Service"** ticked — this starts MongoDB
-   automatically every time your PC boots.
-5. Also tick **"Install MongoDB Compass"** if you want to click around your
-   data in a nice window.
-
-Check MongoDB is running:
+Check it is running:
 
 ```cmd
 sc query MongoDB
 ```
+Want `STATE : 4 RUNNING`. If not: `net start MongoDB`
 
-You want to see `STATE : 4 RUNNING`. If it is stopped:
-
-```cmd
-net start MongoDB
-```
-
-Install the shell (`mongosh`) from
-<https://www.mongodb.com/try/download/shell> if you want to run queries by hand.
-
-### Step 3 — Get the code
+**3. Get the code**
 
 ```cmd
 git clone https://github.com/Sadiq8064/google-docs-clone-mern.git
 cd google-docs-clone-mern
 ```
 
-### Step 4 — Terminal 1 · the backend
+**4. Terminal 1 — backend**
 
 ```cmd
+cd backend
+npm install
+npm start
+```
+
+**5. Terminal 2 — frontend**
+
+```cmd
+cd frontend
+npm install
+npm run dev
+```
+
+**6.** Open <http://localhost:5173> 🎉
+
+---
+
+### 🍎 macOS
+
+**1. Install Node.js**
+
+```bash
+brew install node
+```
+
+**2. Install and start MongoDB**
+
+```bash
+brew tap mongodb/brew
+brew install mongodb-community
+brew services start mongodb-community
+```
+
+Check it: `brew services list | grep mongo` → should say **started**.
+(To stop later: `brew services stop mongodb-community`)
+
+**3. Get the code**
+
+```bash
+git clone https://github.com/Sadiq8064/google-docs-clone-mern.git
+cd google-docs-clone-mern
+```
+
+**4. Terminal 1 — backend**
+
+```bash
 cd backend
 npm install
 npm start
@@ -626,69 +476,7 @@ Using database: googledocs
 Server is running on http://localhost:4000
 ```
 
-### Step 5 — Terminal 2 · the frontend
-
-```cmd
-cd frontend
-npm install
-npm run dev
-```
-
-You should see `Local: http://localhost:5173/`
-
-### Step 6 — Open it
-
-Go to **<http://localhost:5173>** and create an account. 🎉
-
----
-
-## ⚙️ How to run it — macOS
-
-### Step 1 — Install Homebrew (if you do not have it)
-
-```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-```
-
-### Step 2 — Install Node.js
-
-```bash
-brew install node
-node --version
-```
-
-### Step 3 — Install and start MongoDB
-
-```bash
-brew tap mongodb/brew
-brew install mongodb-community
-brew services start mongodb-community
-```
-
-Check it is running:
-
-```bash
-brew services list | grep mongo
-```
-
-You want to see `started`. To stop it later: `brew services stop mongodb-community`
-
-### Step 4 — Get the code
-
-```bash
-git clone https://github.com/Sadiq8064/google-docs-clone-mern.git
-cd google-docs-clone-mern
-```
-
-### Step 5 — Terminal 1 · the backend
-
-```bash
-cd backend
-npm install
-npm start
-```
-
-### Step 6 — Terminal 2 · the frontend
+**5. Terminal 2 — frontend**
 
 ```bash
 cd frontend
@@ -696,74 +484,37 @@ npm install
 npm run dev
 ```
 
-### Step 7 — Open it
-
-Go to **<http://localhost:5173>** 🎉
+**6.** Open <http://localhost:5173> 🎉
 
 ---
 
-## 🔑 Where to put your MongoDB URI
+### 🔑 Where the MongoDB URI goes
 
-The connection string lives in **one place only**:
-
-📍 `backend/database.js`, near the top — **line 35**:
+One place only — **`backend/database.js`, line 35**:
 
 ```js
 const MONGODB_URI = "mongodb://localhost:27017";
 ```
 
-| Your situation | What to put there |
+| Your setup | What to put |
 |---|---|
-| MongoDB installed on your own computer (normal) | `"mongodb://localhost:27017"` — **leave it alone** ✅ |
-| MongoDB Atlas (online, free tier) | `"mongodb+srv://USERNAME:PASSWORD@cluster0.xxxxx.mongodb.net"` |
-| A different port | `"mongodb://localhost:PORT"` |
+| MongoDB on your own computer (normal) | leave it as it is ✅ |
+| MongoDB Atlas (online) | `"mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net"` |
 
-The database name is the line just below it, and you can leave that alone too:
-
-```js
-const DATABASE_NAME = "googledocs";
-```
-
-> 🔐 **Never commit a real Atlas password to GitHub.** For a classroom project
-> on your own machine, `mongodb://localhost:27017` has no password at all, so
-> there is nothing to leak.
-
-### 🌍 Want to use MongoDB Atlas instead?
-
-1. Make a free account at <https://www.mongodb.com/atlas>
-2. Create a free **M0** cluster.
-3. **Database Access** → add a user with a username and password.
-4. **Network Access** → Add IP Address → *Allow access from anywhere*.
-5. **Connect** → *Drivers* → copy the string.
-6. Paste it into `MONGODB_URI` and replace `<password>` with the real password.
+> 🔐 Never put a real Atlas password on GitHub. On your own machine
+> `mongodb://localhost:27017` has no password at all, so there is nothing to leak.
 
 ---
 
-## 🆘 Common problems
+### 🆘 If something breaks
 
-| What you see | What it means | Fix |
-|---|---|---|
-| `Could not connect to MongoDB` | MongoDB is not running | Win: `net start MongoDB` · Mac: `brew services start mongodb-community` |
-| `EADDRINUSE :4000` | Something already uses port 4000 | Close the other terminal, or change `PORT` in `server.js` |
-| `Port 5173 is in use` | The frontend is already running | Close the other terminal |
-| Browser shows **Failed to fetch** | The backend is not running | Start Terminal 1 (`cd backend && npm start`) |
-| `Too many login attempts` | You hit the rate limit | Wait 60 seconds ⏳ |
-| `'npm' is not recognized` | Node.js is not installed properly | Reinstall Node.js and **reopen the terminal** |
-| Cards look wrong / old | Old files cached | Hard refresh: `Ctrl`+`F5` (Win) or `Cmd`+`Shift`+`R` (Mac) |
-
----
-
-## 🎓 Things worth noticing in the code
-
-- 🔐 **Passwords are never stored.** Only a SHA-256 hash — see `hashPassword()`
-  in `database.js`.
-- 🚦 **Rate limiting is just counting.** `isAllowed()` keeps a number per email
-  and per device, and resets it every 60 seconds.
-- 🔁 **Traditional `for` loops** are used everywhere instead of `.map()` or
-  `.forEach()`, so you can follow each step.
-- 🧱 **Two layers, strictly.** `server.js` never touches MongoDB.
-  `database.js` never touches the web. That separation is the whole point.
-- 🔙 **Going back saves your note** — look at `handleBack()` in `NoteEditor.tsx`.
+| Problem | Fix |
+|---|---|
+| `Could not connect to MongoDB` | Start it — Win: `net start MongoDB` · Mac: `brew services start mongodb-community` |
+| Browser says **Failed to fetch** | The backend is not running. Start Terminal 1. |
+| `EADDRINUSE :4000` | Something else uses port 4000. Close it, or change `PORT` in `server.js`. |
+| `Too many login attempts` | You hit the rate limit. Wait 60 seconds ⏳ |
+| `'npm' is not recognized` | Reinstall Node.js, then **reopen the terminal**. |
 
 ---
 
