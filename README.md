@@ -383,7 +383,59 @@ db.rate_limits.find()     # watch the counter go up as you click!
 
 ## 🚀 How to run it
 
-You need **two terminals** open, plus MongoDB running in the background.
+Install **Node.js** and **MongoDB** once, then every time after that it is a
+single command:
+
+```bash
+node start.js
+```
+
+That one command checks everything, installs the packages the first time,
+starts MongoDB if it is not already running, then starts the backend and the
+frontend together. Press **Ctrl+C** once to stop it all.
+
+It is plain Node, so the exact same command works in **PowerShell**,
+**Command Prompt**, **VS Code's terminal** and **macOS Terminal**. There is
+nothing extra to install for it.
+
+<details>
+<summary>What you will see</summary>
+
+```
+> Checking Node.js and npm
+  OK   Node.js v22.11.0
+  OK   npm 10.9.0
+
+> Checking MongoDB
+  OK   MongoDB is already running on port 27017
+
+> Checking packages
+  OK   backend packages are already installed
+  OK   frontend packages are already installed
+
+> Starting the backend
+[backend] Server is running on http://localhost:4000
+  OK   Backend is ready on http://localhost:4000
+
+> Starting the frontend
+[frontend]   VITE v8.4.0  ready in 128 ms
+
+------------------------------------------------------------
+  Everything is running.
+
+     Open this in your browser:
+     http://localhost:5173
+------------------------------------------------------------
+```
+
+If something is missing it stops and tells you exactly what, instead of
+failing with a confusing error.
+
+</details>
+
+> 🙋 **Prefer to start them by hand?** Open two terminals:
+> `cd backend && npm install && npm start`, and
+> `cd frontend && npm install && npm run dev`.
 
 ### 🪟 Windows
 
@@ -407,30 +459,22 @@ sc query MongoDB
 ```
 Want `STATE : 4 RUNNING`. If not: `net start MongoDB`
 
-**3. Get the code**
+**3. Get the code** — either download the ZIP from GitHub and unzip it, or:
 
 ```cmd
 git clone https://github.com/Sadiq8064/google-docs-clone-mern.git
 cd google-docs-clone-mern
 ```
 
-**4. Terminal 1 — backend**
+**4. Start everything with one command**
+
+Open the project folder in VS Code, open the terminal, and run:
 
 ```cmd
-cd backend
-npm install
-npm start
+node start.js
 ```
 
-**5. Terminal 2 — frontend**
-
-```cmd
-cd frontend
-npm install
-npm run dev
-```
-
-**6.** Open <http://localhost:5173> 🎉
+**5.** Open <http://localhost:5173> 🎉
 
 ---
 
@@ -453,38 +497,22 @@ brew services start mongodb-community
 Check it: `brew services list | grep mongo` → should say **started**.
 (To stop later: `brew services stop mongodb-community`)
 
-**3. Get the code**
+**3. Get the code** — either download the ZIP from GitHub and unzip it, or:
 
 ```bash
 git clone https://github.com/Sadiq8064/google-docs-clone-mern.git
 cd google-docs-clone-mern
 ```
 
-**4. Terminal 1 — backend**
+**4. Start everything with one command**
+
+Open the project folder in VS Code, open the terminal, and run:
 
 ```bash
-cd backend
-npm install
-npm start
+node start.js
 ```
 
-You should see:
-
-```
-Connected to MongoDB at mongodb://localhost:27017
-Using database: googledocs
-Server is running on http://localhost:4000
-```
-
-**5. Terminal 2 — frontend**
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-**6.** Open <http://localhost:5173> 🎉
+**5.** Open <http://localhost:5173> 🎉
 
 ---
 
@@ -515,6 +543,8 @@ const MONGODB_URI = "mongodb://localhost:27017";
 | `EADDRINUSE :4000` | Something else uses port 4000. Close it, or change `PORT` in `server.js`. |
 | `Too many login attempts` | You hit the rate limit. Wait 60 seconds ⏳ |
 | `'npm' is not recognized` | Reinstall Node.js, then **reopen the terminal**. |
+| `'node' is not recognized` | Node.js is not installed, or the terminal was open before you installed it. Reopen it. |
+| `Port 4000 is already being used` | The backend is running in another terminal. Close that one. |
 
 ---
 
